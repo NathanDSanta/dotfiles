@@ -1,0 +1,12 @@
+# repoman config. Repos are managed with `repoman add/remove`,
+# but you can also edit the list by hand.
+
+[check]
+# "changes" = notify only when something changed, "always", or "never"
+notify = "changes"
+# Fast-forward pull repos that are behind and have no local changes
+auto_pull = true
+# Programs that receive check reports on stdin (first line is a title).
+# repoman knows nothing about them; anything that reads stdin works.
+notify_commands = [["repoman-telegram", "notify"], ["repoman-discord", "notify"]]
+#notify_commands = []
