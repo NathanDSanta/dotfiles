@@ -1,0 +1,11 @@
+[Unit]
+Description=Forward the emulator's adb port to the libvirt network
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/socat TCP-LISTEN:5555,bind=192.168.100.1,reuseaddr,fork TCP:127.0.0.1:5601
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

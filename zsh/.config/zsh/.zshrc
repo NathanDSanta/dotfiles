@@ -17,9 +17,13 @@ export VISUAL="nvim"
 export GPG_TTY=$(tty)
 
 export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.cargo/bin:$PATH"
 
 export MANPAGER="bat -l man -p"
 
+export ANDROID_HOME="$HOME/Android/Sdk"
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 
 # Source configs
 for file in ~/.config/zsh/*.zsh; do

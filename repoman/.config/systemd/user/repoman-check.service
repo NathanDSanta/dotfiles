@@ -1,0 +1,8 @@
+[Unit]
+Description=repoman: fetch all repos and report changes
+
+[Service]
+Type=oneshot
+# So repoman can find the notify programs (e.g. repoman-telegram) in ~/.cargo/bin
+Environment=PATH=%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.cargo/bin/repoman check

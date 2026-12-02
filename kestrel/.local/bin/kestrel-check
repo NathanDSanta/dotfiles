@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# kestrel-check: is everything up, is the model on the GPU, and are the containers really offline?
+set -uo pipefail
+ENV="${KESTREL_ENV:-$HOME/.config/kestrel/.env}"
+get() { grep -m1 "^$1=" "$ENV" | cut -d= -f2- | sed 's/[[:space:]]*#.*//'; }
+APP="${KESTREL_APP:-$HOME/.local/share/kestrel/app}"
+# Everything Docker goes through the compose file.
+dc() { docker compose --env-file "$ENV" --project-directory "$APP" -f "$APP/compose.yaml" "$@"; }
+TOKEN="$(get KESTREL_WEB_TOKEN)"; SOCK="$(get KESTREL_SOCKET_DIR)"; SOCK="${SOCK:-/run/kestrel}/core.sock"
+ok()  { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+bad() { printf '  \033[31m✗\033[0m %s\n' "$*"; FAIL=1; }
+FAIL=0
+
+echo "Services"
+systemctl --user is-active -q kestrel && ok "kestrel.service running" || bad "kestrel.service not running (journalctl --user -u kestrel)"
+systemctl --user is-active -q kestrel-gate.path && ok "outbox watcher running" || bad "kestrel-gate.path not running"
+states="$(dc ps --all --format '{{.Service}} {{.State}}' 2>/dev/null)"
+for s in llm stt core workshop; do
+    st="$(awk -v s="$s" '$1==s {print $2}' <<<"$states")"
+    [[ $st == running ]] && ok "container $s running" || bad "container $s: ${st:-missing}"
+done
+
+echo "GPU"
+# The model only runs while Kestrel is in use (llama-swap unloads it when idle), so these
+# checks look at the last time it was loaded.
+logs="$( { dc logs --no-color llm; journalctl --user -u kestrel -b --no-pager -o cat; } 2>/dev/null )"
+dev="$(get KESTREL_LLM_DEVICE)"; dev="${dev:-Vulkan0}"
+if ! grep -q "model loaded" <<<"$logs"; then
+    printf '  · the model was not loaded since Kestrel started (it loads on the first request).\n'
+    printf '    Ask something, e.g. kestrel-ask "hi", then run kestrel-check again.\n'
+else
+    if grep -qiE "ggml_vulkan: Found|loaded (Vulkan|SYCL) backend|assigned to device $dev|$dev (model|KV|compute)[^=]*buffer|offloaded [0-9]+/[0-9]+ layers" <<<"$logs"; then
+        ok "model ran on $dev"
+    else
+        bad "no sign of $dev in the llm logs (see SETUP.md steps 1 and 5)"
+    fi
+    off="$(grep -oE 'offloaded [0-9]+/[0-9]+ layers to GPU' <<<"$logs" | tail -1)"
+    [[ -n "$off" ]] && ok "$off"
+    vram="$(grep -oE "$dev model buffer size *= *[0-9.]+ MiB" <<<"$logs" | tail -1)"
+    [[ -n "$vram" ]] && ok "$vram"
+fi
+grep -qi "llvmpipe" <<<"$logs" && bad "Vulkan picked llvmpipe (software rendering), not the Arc"
+grep -qiE "no usable GPU|failed to (allocate|initialize) .*Vulkan|ErrorOutOfDeviceMemory" <<<"$logs" \
+    && bad "GPU errors in the llm logs: journalctl --user -u kestrel -b | grep -iE 'vulkan|memory'"
+
+echo "Web"
+curl -fsS -m 5 --unix-socket "$SOCK" http://kestrel/health >/dev/null && ok "core answers on $SOCK" || bad "no answer on $SOCK"
+curl -fsS -m 5 --unix-socket "$SOCK" -H "Authorization: Bearer $TOKEN" http://kestrel/api/info >/dev/null \
+    && ok "token accepted" || bad "token rejected"
+
+echo "Offline (throwaway containers from compose.yaml try to get out)"
+probe() { dc run --rm --no-deps probe-brain "$@" >/dev/null 2>&1; }
+if probe wget -q -T 5 -O /dev/null http://1.1.1.1; then bad "kestrel-brain CAN reach the internet"; else ok "no internet"; fi
+if probe nslookup -timeout=3 example.com; then bad "kestrel-brain CAN resolve internet names"; else ok "no outside DNS"; fi
+gw="$(ip route | awk '/default/ {print $3; exit}')"
+if [[ -n "$gw" ]] && probe wget -q -T 5 -O /dev/null "http://$gw"; then bad "kestrel-brain can reach your router ($gw)"; else ok "no LAN"; fi
+if dc run --rm --no-deps probe-shop wget -q -T 5 -O /dev/null http://1.1.1.1 >/dev/null 2>&1; then bad "kestrel-shop (workshop) CAN reach the internet"; else ok "workshop network has no internet"; fi
+if dc exec -T workshop curl -s -m 5 -o /dev/null http://llm:8080/health 2>/dev/null; then bad "the workshop can reach the model server"; else ok "workshop can't reach the model or other containers"; fi
+if probe wget -q -T 5 -O /dev/null http://host.docker.internal:8123; then bad "kestrel-brain can reach Home Assistant directly"; else ok "no direct Home Assistant access (goes through the gate)"; fi
+
+exit $FAIL

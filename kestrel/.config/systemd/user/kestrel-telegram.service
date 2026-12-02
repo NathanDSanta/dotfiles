@@ -1,0 +1,14 @@
+[Unit]
+Description=Kestrel on Telegram
+After=network-online.target kestrel.service
+Wants=network-online.target
+
+[Service]
+# The bot reads its token and Kestrel's access token from ~/.config/kestrel/.env itself
+# (that file has inline comments, which systemd's EnvironmentFile would get wrong).
+ExecStart=%h/.cargo/bin/kestrel-telegram run
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenPres Telegram and Discord bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/openpres-bot/.env
+WorkingDirectory=%h/.local/share/openpres-bot
+ExecStart=/usr/bin/env node bot.mjs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

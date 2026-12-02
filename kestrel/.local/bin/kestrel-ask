@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# kestrel-ask: ask Kestrel something from a script, a timer or a bot on this PC.
+#   kestrel-ask "send me a telegram message: the backup finished"
+#   echo "long report" | kestrel-ask "summarize this and send it to discord"
+# Prints Kestrel's reply. Anything on stdin is appended to the question.
+set -euo pipefail
+ENV="${KESTREL_ENV:-$HOME/.config/kestrel/.env}"
+TOKEN="$(grep -m1 '^KESTREL_WEB_TOKEN=' "$ENV" | cut -d= -f2-)"
+SOCK="$(grep -m1 '^KESTREL_SOCKET_DIR=' "$ENV" | cut -d= -f2- || true)"
+SOCK="${SOCK:-/run/kestrel}/core.sock"
+
+q="${*:-}"
+if [[ -p /dev/stdin || -f /dev/stdin ]]; then q="$q"$'\n\n'"$(cat)"; fi
+[[ -n "${q//[[:space:]]/}" ]] || { echo "usage: kestrel-ask \"question\"" >&2; exit 2; }
+
+# JSON-escape without jq: backslash, quote, control characters.
+esc() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/}"; s="${s//$'\t'/\\t}"; printf '%s' "$s"; }
+
+curl -sS --fail-with-body --max-time 7200 --unix-socket "$SOCK" "http://kestrel/api/chat?format=text" \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    --data-binary "{\"messages\":[{\"role\":\"user\",\"content\":\"$(esc "$q")\"}]}"

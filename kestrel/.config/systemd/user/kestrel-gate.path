@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch Kestrel's outbox for messages to deliver
+
+[Path]
+PathExistsGlob=%h/.local/share/kestrel/outbox/*.msg
+Unit=kestrel-gate.service
+
+[Install]
+WantedBy=default.target

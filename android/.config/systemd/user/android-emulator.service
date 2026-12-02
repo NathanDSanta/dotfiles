@@ -1,0 +1,11 @@
+[Unit]
+Description=Headless Android emulator (OpenPres test phone)
+
+[Service]
+Environment=ANDROID_HOME=%h/Android/Sdk
+ExecStart=%h/Android/Sdk/emulator/emulator -avd openpres-phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skip-adb-auth -port 5600
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

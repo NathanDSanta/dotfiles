@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Kestrel's Home Assistant requests
+
+[Path]
+PathExistsGlob=%h/.local/share/kestrel/outbox/home/*.req
+Unit=kestrel-home.service
+
+[Install]
+WantedBy=default.target
