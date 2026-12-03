@@ -2,3 +2,9 @@
 	path = kestrel
 	url = git@github.com:NathanDSanta/kestrel
 	branch = host
+[submodule "telegram-bots"]
+	path = telegram-bots
+	url = git@github.com:NathanDSanta/telegram-bots
+[submodule "discord-bots"]
+	path = discord-bots
+	url = git@github.com:NathanDSanta/discord-bots
