@@ -1,2 +1,3 @@
 .zcompmdump*
 *.env
+.env

@@ -1,0 +1,84 @@
+# kestrel-bot config, filled in with what your old bots used. Put it at
+# ~/.config/kestrel/bot.toml (or in your dotfiles). No secrets in here.
+# Still to fill in: each repo's `path` on the PC, and Discord channels if you want per-repo ones.
+
+[web]
+# Change the port here. For the laptop agent, use the PC's NetBird IP instead of 127.0.0.1.
+listen = "127.0.0.1:8095"
+
+[telegram]
+allowed_users = [8758601932]
+# The OpenPres group's General topic gets general messages (sync reports, notify).
+home_chat = -1005802524938
+kestrel_chats = []
+
+[discord]
+allowed_users = [1305620154553729177]
+guild_ids = [1575900837165797458]
+home_channel = 1575905131050827787
+kestrel_channels = []
+
+[[repo]]
+key = "server"
+github = "NathanDSanta/OpenPres"
+path = "~/Projects/OpenPres"
+release = "gitflow"
+checks = "Checks"
+telegram = { chat = -1005802524938, topic = 57 }
+
+[[repo]]
+key = "M"
+github = "NathanDSanta/OpenPres-M"
+path = "~/Projects/OpenPres-M"
+release = "gitflow"
+checks = "Checks"
+telegram = { chat = -1005802524938, topic = 58 }
+
+[[repo]]
+key = "V"
+github = "NathanDSanta/OpenPres-V"
+path = "~/Projects/OpenPres-V"
+release = "gitflow"
+checks = "Checks"
+telegram = { chat = -1005802524938, topic = 59 }
+
+[[repo]]
+key = "SD"
+github = "NathanDSanta/OpenPres-SD"
+path = "~/Projects/OpenPres-SD"
+release = "gitflow"
+checks = "Checks"
+telegram = { chat = -1005802524938, topic = 60 }
+
+[[repo]]
+key = "T"
+github = "NathanDSanta/OpenPres-T"
+path = "~/Projects/OpenPres-T"
+release = "gitflow"
+checks = "Checks"
+telegram = { chat = -1005802524938, topic = 61 }
+
+[[repo]]
+key = "kestrel"
+github = "NathanDSanta/kestrel"
+path = "~/Projects/kestrel"
+release = "none"
+
+[[repo]]
+key = "telegram-bots"
+github = "NathanDSanta/telegram-bots"
+path = "~/Documents/dotfiles/telegram-bots"
+release = "none"
+
+[[repo]]
+key = "discord-bots"
+github = "NathanDSanta/discord-bots"
+path = "~/Documents/dotfiles/discord-bots"
+release = "none"
+
+[[repo]]
+key = "dotfiles"
+github = "NathanDSanta/dotfiles"
+path = "~/Documents/dotfiles"
+release = "none"
+announce = false
