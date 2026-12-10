@@ -10,6 +10,30 @@ Card {
 
     readonly property var primary: SystemMonitorService.disks[0] ?? null
 
+    // Every drive is on the Storage tab: a click opens it, unless the tab
+    // is hidden in Settings
+    readonly property bool opensTab: DashboardService.hasTab("storage")
+
+    color: hover.hovered ? Config.cardHoverColor : Config.cardColor
+
+    Behavior on color {
+        enabled: !Config.themeTransitioning
+        ColorAnimation {
+            duration: Config.animDurationShort
+        }
+    }
+
+    HoverHandler {
+        id: hover
+        enabled: root.opensTab
+        cursorShape: Qt.PointingHandCursor
+    }
+
+    TapHandler {
+        enabled: root.opensTab
+        onTapped: DashboardService.tab = "storage"
+    }
+
     CardHeader {
         icon: "󰋊"
         title: I18n.tr("Storage")

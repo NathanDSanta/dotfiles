@@ -79,7 +79,7 @@ sandbox_pids() {
         p=${e#/proc/}
         p=${p%/environ}
         [[ "$p" == "$$" || "$p" == "$BASHPID" ]] && continue
-        { tr '\0' '\n' <"$e"; } 2>/dev/null | grep -qxF "XDG_RUNTIME_DIR=$SB/run" && echo "$p"
+        grep -qxF "XDG_RUNTIME_DIR=$SB/run" < <({ tr '\0' '\n' <"$e"; } 2>/dev/null) && echo "$p"
     done
 }
 
@@ -170,11 +170,11 @@ EOF
     local pkg
     # (a fresh clone has no kde/: its only file is kept out of git)
     for pkg in theming kde kitty; do
-        [[ -d "$REPO/$pkg/.config" ]] && cp -r "$REPO/$pkg/.config/." "$home/.config/"
+        [[ -d "$REPO/$pkg/.config" ]] && cp -R "$REPO/$pkg/.config/." "$home/.config/"
     done
     # The config files each machine keeps for itself (out of git) as a new
     # install makes them: from the repo's defaults, not this machine's
-    for pkg in theming kde; do cp -r "$REPO/.data/config-defaults/$pkg/.config/." "$home/.config/"; done
+    for pkg in theming kde; do cp -R "$REPO/.data/config-defaults/$pkg/.config/." "$home/.config/"; done
     # The default icon theme, whether or not this machine has it: Tela-blue
     # and its variants as index.theme only (icons come from breeze)
     local tela
@@ -312,7 +312,7 @@ EOF
     local sock=""
     for _ in {1..100}; do
         sock="$(compgen -G "$SB/run/hypr/*/.socket.sock" | head -1)"
-        [[ -n "$sock" ]] && compgen -G "$SB/run/wayland-*" | grep -vq lock && break
+        [[ -n "$sock" ]] && grep -vq lock < <(compgen -G "$SB/run/wayland-*") && break
         sleep 0.1
     done
     [[ -n "$sock" ]] || fail_early "the nested Hyprland didn't start (log: $SB/hyprland.log)"
@@ -418,12 +418,25 @@ check() {
 
 # ev_is VALUE JS: the shell answers VALUE (for check)
 ev_is() { [[ "$(ev "$2")" == "$1" ]]; }
+# ipc_is VALUE TARGET FUNCTION [ARG...]: the IPC call answers VALUE
+ipc_is() { [[ "$(ipc "${@:2}")" == "$1" ]]; }
 
 # ev_soon VALUE JS: ev_is within 8 s (after an event the shell reads again)
 ev_soon() {
     local _
     for _ in {1..32}; do
         ev_is "$1" "$2" && return 0
+        sleep 0.25
+    done
+    return 1
+}
+
+# ipc_soon VALUE TARGET FUNCTION [ARG...]: ipc_is within 8 s (a call that
+# starts work and answers before it is done)
+ipc_soon() {
+    local _
+    for _ in {1..32}; do
+        ipc_is "$@" && return 0
         sleep 0.25
     done
     return 1
@@ -468,7 +481,7 @@ workspace_step() {
     local monitor want=$((WS_START + $2))
     monitor="$(nested monitors -j | jq -r '.[0].name')"
     [[ "$(active_id)" == "$want" ]] && return 0
-    nested dispatch "lyne_workspace_step($1, \"$monitor\")" | grep -qx ok || return 1
+    grep -qx ok <<<"$(nested dispatch "lyne_workspace_step($1, \"$monitor\")")" || return 1
     [[ "$(active_id)" == "$want" ]]
 }
 
@@ -555,6 +568,11 @@ EOF
     step "wallpaper › delete the one in use" ev 'WallpaperService.deleteWallpapers([WallpaperService.currentWallpaper]); "ok"'
     check "wallpaper › the one in use stays" ev_soon true 'WallpaperService.currentWallpaper === "'"${pick[0]}"'"'
     check "wallpaper › its file stays" test -e "${pick[0]}"
+    # Scripts set and read the wallpaper over IPC; a relative path is refused
+    check "wallpaper › ipc refuses a relative path" ipc_is "error: absolute path required" wallpapers set smoke.jpg
+    step "wallpaper › ipc set" ipc wallpapers set "${pick[-1]}"
+    # set only starts wallpaper-set.sh: current changes once it is done
+    check "wallpaper › ipc current" ipc_soon "${pick[-1]}" wallpapers current
     step "wallpaper › transition reset" ev 'StateService.reset("wallpaper.transition"); StateService.reset("wallpaper.transitionSpeed"); WallpaperService.transition = "fade"; WallpaperService.transitionSpeed = "normal"; "ok"'
     step "wallpaper › page closed" ipc settings close
 
@@ -674,6 +692,9 @@ EOF
     for id in volume mic brightness layout tiling; do
         step "osd › $id" ev "OsdService.show('$id')"
     done
+    step "osd › bluetooth connected" ev "OsdService.showBluetooth('Smoke Buds', BluetoothService.getDeviceIcon(null), true)"
+    check "osd › bluetooth shows the device" ev_is "Smoke Buds" 'OsdService.shown && OsdService.kind === "bluetooth" ? OsdService.label : ""'
+    step "osd › bluetooth disconnected" ev "OsdService.showBluetooth('Smoke Buds', '', false)"
     step "welcome" ipc welcome open
     for _ in 1 2 3 4 5 6 7; do
         step "welcome › next" ev 'WelcomeService.next()'
