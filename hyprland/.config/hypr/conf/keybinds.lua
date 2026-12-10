@@ -195,6 +195,14 @@ bind("media-play",  "Media", "Play / pause (play key)", "XF86AudioPlay", hl.dsp.
 bind("media-prev",  "Media", "Previous track",   "XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
 
 -- ==============================================================================
+-- MONITORS
+-- =============================================================================
+
+bind("focus-monitor-next",   "Monitors", "Focus next monitor",              mainMod .. " + End",          hl.dsp.focus({ monitor = "+1" }))
+bind("focus-monitor-prev",   "Monitors", "Focus previous monitor",          mainMod .. " + Home",         hl.dsp.focus({ monitor = "-1" }))
+bind("move-to-monitor-next", "Monitors", "Move window to next monitor",     mainMod .. " + SHIFT + End",  hl.dsp.window.move({ monitor = "+1" }))
+bind("move-to-monitor-prev", "Monitors", "Move window to previous monitor", mainMod .. " + SHIFT + Home", hl.dsp.window.move({ monitor = "-1" }))
+-- ==============================================================================
 -- SHELL
 -- ==============================================================================
 
